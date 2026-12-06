@@ -57,7 +57,7 @@ notes file has bitten the ecosystem before.
 ## CI (`.github/workflows/ci.yml`)
 
 - `test`: matrix of **os** {ubuntu, windows} × **python** {3.10, 3.13} × **mcp**
-  {1.x, 2.x}, plus an `mcp==1.8.0` floor cell. Installs `.` (so `nodus-lang` resolves
+  {1.x, 2.x}, plus an `mcp==1.22.0` floor cell. Installs `.` (so `nodus-lang` resolves
   from PyPI), then `pytest -q`.
 - `package`: builds the wheel, asserts it does **not** ship a top-level `tests`
   package and **does** ship `nodus_mcp_server/workflows/research.nd`, then installs
