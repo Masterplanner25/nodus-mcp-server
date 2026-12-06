@@ -1,6 +1,6 @@
 # nodus-mcp-server
 
-> **Status:** published on [PyPI](https://pypi.org/project/nodus-mcp-server/).
+> **Status:** v0.2.1 — published on [PyPI](https://pypi.org/project/nodus-mcp-server/).
 
 An MCP server that connects AI assistants to the [Nodus](https://github.com/Masterplanner25/Nodus) language runtime — giving them persistent memory, sandboxed code execution, and checkpoint/resume orchestration workflows, all powered by `.nd` scripts running on the Nodus VM.
 
@@ -22,7 +22,9 @@ Supports **Claude Desktop** (stdio), and **claude.ai** and **ChatGPT** (streamab
 
 - Python ≥ 3.10
 - [pipx](https://pipx.pypa.io/) (recommended — keeps the server in its own isolated environment)
-- Claude Desktop **or** ChatGPT Desktop (the downloadable apps, not browser versions)
+- An MCP client: Claude Desktop (stdio, set up below), or claude.ai / ChatGPT over
+  streamable HTTP through a public HTTPS tunnel with sign-in (see
+  [claude.ai and ChatGPT setup](#claudeai-and-chatgpt-setup-remote-with-sign-in))
 
 ## Install
 
@@ -148,7 +150,7 @@ Then call it:
 {"name": "my_goal", "params": {"input_text": "hello"}}
 ```
 
-For a goal, `params` are injected as top-level variables in the `.nd` execution context. Check `nil` before using them — missing params surface as `nil`, not an error, unless you throw explicitly.
+For a goal, `params` are injected as top-level variables in the `.nd` execution context. Check `nil` before using them — missing params surface as `nil`, not an error, unless you throw explicitly. A step that throws fails the goal, and the response names the step but not the thrown message: `{"ok": false, "error": "goal step(s) failed: process", "goal": "my_goal"}`.
 
 A workflow declares its params instead, so they are stored with the run and restored when it resumes. A missing or unknown param is an error:
 
