@@ -50,6 +50,22 @@ def _is_failed_result(data: dict) -> bool:
     return bool(data.get("failed")) or data.get("ok") is False
 
 
+def _failure(data: dict, steps_failed: str, run_failed: str, stdout: str, **fields: Any) -> dict:
+    """The response for a failed goal, workflow or resume. All three build it here (#18).
+
+    Names the failed steps, then the thrown message nodus-lang returns under
+    `error`, so a client can tell a bad argument from any other failure.
+    """
+    failed = data.get("failed") or []
+    message = f"{steps_failed}: {', '.join(str(f) for f in failed)}" if failed else run_failed
+    if data.get("error"):
+        message += f": {data['error']}"
+    out: dict = {"ok": False, "error": message, **fields}
+    if stdout:
+        out["stdout"] = stdout
+    return out
+
+
 def run_goal(runtime: Any, name: str, params: dict) -> dict:
     try:
         code, path = _load(GOALS_DIR, name, "goal")
@@ -68,15 +84,10 @@ def run_goal(runtime: Any, name: str, params: dict) -> dict:
     combined_stdout = (def_stdout + run_out.getvalue()).strip()
     goal_data = goal_result if isinstance(goal_result, dict) else {}
     if _is_failed_result(goal_data):
-        failed = goal_data.get("failed", [])
-        err_msg = f"goal step(s) failed: {', '.join(str(f) for f in failed)}" if failed else "goal execution failed"
-        out: dict = {"ok": False, "error": err_msg, "goal": name}
-        if combined_stdout:
-            out["stdout"] = combined_stdout
-        return out
+        return _failure(goal_data, "goal step(s) failed", "goal execution failed", combined_stdout, goal=name)
     steps = goal_data.get("steps", {})
     graph_id = goal_data.get("graph_id")
-    out = {"ok": True, "goal": name, "steps": steps}
+    out: dict = {"ok": True, "goal": name, "steps": steps}
     if graph_id:
         out["graph_id"] = graph_id
     if combined_stdout:
@@ -104,15 +115,11 @@ def run_workflow(runtime: Any, name: str, params: dict) -> dict:
     combined_stdout = (def_stdout + run_out.getvalue()).strip()
     wf_data = wf_result if isinstance(wf_result, dict) else {}
     if _is_failed_result(wf_data):
-        failed = wf_data.get("failed", [])
-        err_msg = f"workflow step(s) failed: {', '.join(str(f) for f in failed)}" if failed else "workflow execution failed"
-        out: dict = {"ok": False, "error": err_msg, "workflow": name}
-        if combined_stdout:
-            out["stdout"] = combined_stdout
-        return out
+        return _failure(wf_data, "workflow step(s) failed", "workflow execution failed", combined_stdout,
+                        workflow=name)
     steps = wf_data.get("steps", {})
     graph_id = wf_data.get("graph_id")
-    out = {"ok": True, "workflow": name, "steps": steps}
+    out: dict = {"ok": True, "workflow": name, "steps": steps}
     if graph_id:
         out["graph_id"] = graph_id
     if combined_stdout:
@@ -155,15 +162,11 @@ def resume_workflow_tool(graph_id: str, checkpoint: str | None) -> dict:
     combined_stdout = (def_stdout + run_out.getvalue()).strip()
     wf_data = wf_result if isinstance(wf_result, dict) else {}
     if _is_failed_result(wf_data):
-        failed = wf_data.get("failed", [])
-        err_msg = f"workflow step(s) failed on resume: {', '.join(str(f) for f in failed)}" if failed else "workflow resume failed"
-        out: dict = {"ok": False, "error": err_msg, "graph_id": graph_id}
-        if combined_stdout:
-            out["stdout"] = combined_stdout
-        return out
+        return _failure(wf_data, "workflow step(s) failed on resume", "workflow resume failed", combined_stdout,
+                        graph_id=graph_id)
     steps = wf_data.get("steps", {})
     resumed_graph_id = wf_data.get("graph_id", graph_id)
-    out = {"ok": True, "graph_id": resumed_graph_id, "steps": steps}
+    out: dict = {"ok": True, "graph_id": resumed_graph_id, "steps": steps}
     if checkpoint:
         out["resumed_from"] = checkpoint
     if combined_stdout:

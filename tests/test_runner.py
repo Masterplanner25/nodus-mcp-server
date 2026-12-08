@@ -188,3 +188,81 @@ def test_resume_refuses_a_graph_id_that_is_not_an_id(tmp_path, monkeypatch, grap
         "ok": False,
         "error": "invalid graph_id",
     }
+
+
+# ── A failed step's thrown message reaches the client (#18) ───────────────────
+
+_BOOM = """\
+workflow boom(x) {
+    step ready {
+        checkpoint "ready"
+        return x
+    }
+
+    step check after ready {
+        throw "x must be positive"
+    }
+}
+"""
+
+
+@pytest.fixture
+def boom(tmp_path, monkeypatch):
+    """A workflow whose second step always throws, alone in a workflows directory."""
+    wf_dir = tmp_path / "workflows"
+    wf_dir.mkdir()
+    (wf_dir / "boom.nd").write_text(_BOOM, encoding="utf-8")
+    monkeypatch.setattr(runner, "WORKFLOWS_DIR", str(wf_dir))
+    monkeypatch.chdir(tmp_path)
+
+
+# closes: #18
+def test_failed_goal_step_returns_the_thrown_message(rt, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = runner.run_goal(rt, "summarize", {"text": None})
+    assert result == {
+        "ok": False,
+        "error": "goal step(s) failed: measure: missing required param: text",
+        "goal": "summarize",
+    }
+
+
+# closes: #18
+def test_failed_workflow_step_returns_the_thrown_message(rt, boom):
+    result = runner.run_workflow(rt, "boom", {"x": -1})
+    assert result == {
+        "ok": False,
+        "error": "workflow step(s) failed: check: x must be positive",
+        "workflow": "boom",
+    }
+
+
+# closes: #18
+def test_failed_resume_returns_the_thrown_message(rt, boom):
+    from nodus.orchestration.task_graph import list_graph_ids
+
+    before = set(list_graph_ids())
+    assert runner.run_workflow(rt, "boom", {"x": -1})["ok"] is False
+    (graph_id,) = set(list_graph_ids()) - before
+    result = runner.resume_workflow_tool(graph_id, "ready")
+    assert result == {
+        "ok": False,
+        "error": "workflow step(s) failed on resume: check: x must be positive",
+        "graph_id": graph_id,
+    }
+
+
+# closes: #18
+def test_every_failure_response_is_built_in_one_place():
+    """Each path used to build its own, and all three dropped the message."""
+    import ast
+    import inspect
+
+    tree = ast.parse(inspect.getsource(runner))
+    readers = {
+        fn.name
+        for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef)
+        for node in ast.walk(fn)
+        if isinstance(node, ast.Constant) and node.value == "failed"
+    }
+    assert readers == {"_is_failed_result", "_failure"}
