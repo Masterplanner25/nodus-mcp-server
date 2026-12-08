@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=80", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,15 +7,19 @@ name = "nodus-mcp-server"
 dynamic = ["version"]
 description = "MCP server powered by the Nodus orchestration runtime"
 authors = [{ name = "Shawn Knight", email = "shawnknight@the-master-plan.com" }]
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.10"
 keywords = ["mcp", "nodus", "orchestration", "agents", "llm", "claude"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
 dependencies = [
@@ -33,6 +37,10 @@ dependencies = [
   "mcp>=1.22.0",
 ]
 
+[project.optional-dependencies]
+# What the suite needs beyond the runtime dependencies (CONTRIBUTING.md).
+dev = ["pytest", "httpx"]
+
 [project.scripts]
 nodus-mcp-server = "nodus_mcp_server.server:main"
 
@@ -40,6 +48,7 @@ nodus-mcp-server = "nodus_mcp_server.server:main"
 Homepage = "https://github.com/Masterplanner25/nodus-mcp-server"
 Repository = "https://github.com/Masterplanner25/nodus-mcp-server"
 Issues = "https://github.com/Masterplanner25/nodus-mcp-server/issues"
+Changelog = "https://github.com/Masterplanner25/nodus-mcp-server/blob/main/CHANGELOG.md"
 
 [tool.setuptools.dynamic]
 version = { attr = "nodus_mcp_server.__version__" }

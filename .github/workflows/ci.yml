@@ -53,6 +53,7 @@ jobs:
           python -m pip install build twine
           python -m build
           python -m twine check dist/*
+          unzip -p dist/*.whl '*.dist-info/METADATA' | grep -qx 'License-Expression: MIT' || { echo 'License-Expression missing'; exit 1; }
       - name: The wheel installs only this package, and the workflows ship
         run: |
           python -m zipfile -l dist/*.whl > contents.txt

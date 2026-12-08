@@ -267,9 +267,11 @@ Then restart Claude Desktop / ChatGPT Desktop.
 ```
 git clone https://github.com/Masterplanner25/nodus-mcp-server
 cd nodus-mcp-server
-python -m pip install . mcp pytest httpx
+python -m pip install -e ".[dev]"
 python -m pytest -q
 ```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the rest: testing under both SDK majors, lint, and how changes land. Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 CI runs the suite across a matrix of OS (Ubuntu, Windows), Python (3.10 and 3.13 — the ends of `requires-python`), and the `mcp` SDK (1.x and 2.x, since the server branches on the SDK major). A separate job builds the wheel and completes a real `initialize` handshake against the installed server. `main` is branch-protected: changes land through a branch, a pull request, and green CI.
 
