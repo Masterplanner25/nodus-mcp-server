@@ -150,7 +150,7 @@ Then call it:
 {"name": "my_goal", "params": {"input_text": "hello"}}
 ```
 
-For a goal, `params` are injected as top-level variables in the `.nd` execution context. Check `nil` before using them — missing params surface as `nil`, not an error, unless you throw explicitly. A step that throws fails the goal, and the response names the step but not the thrown message: `{"ok": false, "error": "goal step(s) failed: process", "goal": "my_goal"}`.
+For a goal, `params` are injected as top-level variables in the `.nd` execution context. Check `nil` before using them — missing params surface as `nil`, not an error, unless you throw explicitly. A step that throws fails the goal, and the response names the step and the thrown message: `{"ok": false, "error": "goal step(s) failed: process: missing required param: text", "goal": "my_goal"}`. Workflows and resumes report a failed step the same way.
 
 A workflow declares its params instead, so they are stored with the run and restored when it resumes. A missing or unknown param is an error:
 

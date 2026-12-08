@@ -8,6 +8,15 @@ the git log and the GitHub releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- **#18: a failed goal or workflow step returns the message it threw.** `nodus_run_goal`,
+  `nodus_run_workflow` and `nodus_resume_workflow` named only the failed steps, as in
+  `goal step(s) failed: measure`, and dropped the thrown message nodus-lang returns, so a
+  client could not tell a bad argument from any other failure. The error now ends with
+  it: `goal step(s) failed: measure: missing required param: text`. All three build
+  their failure response in one place.
+
 ### Added
 
 - **`py.typed`.** The package's annotations now reach users' type checkers. mypy is
