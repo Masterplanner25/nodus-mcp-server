@@ -8,6 +8,13 @@ the git log and the GitHub releases.
 
 ## [Unreleased]
 
+### Added
+
+- **`py.typed`.** The package's annotations now reach users' type checkers. mypy is
+  clean against mcp 1.x and 2.x, and CI checks both. Tool definitions are built through
+  `Tool.model_validate`, since the keyword is `inputSchema` on 1.x and `input_schema` on
+  2.x; what `tools/list` returns is unchanged.
+
 ### Changed
 
 - **Packaging metadata.** The license is declared as the SPDX expression `MIT`, with

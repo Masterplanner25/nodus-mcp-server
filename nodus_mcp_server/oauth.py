@@ -48,6 +48,7 @@ import time
 from collections import deque
 from contextlib import closing
 from dataclasses import dataclass, field
+from typing import Any, cast
 from urllib.parse import urlparse
 
 # ── policy ────────────────────────────────────────────────────────────────────
@@ -779,7 +780,10 @@ def routes_and_middleware(provider: NodusOAuthProvider) -> tuple[list, list]:
     offered = list(cfg.offered_scopes)
     routes = [
         *create_auth_routes(
-            provider,
+            # mcp 2.x's provider protocol adds `exchange_identity_assertion` (SEP-990).
+            # The token endpoint calls it only with `identity_assertion_enabled`, which
+            # is never set here, so the provider does not implement it.
+            cast(Any, provider),
             issuer_url=issuer,
             # A client that registers without naming scopes may ask for any offered
             # one; the consent page is where the owner narrows it.

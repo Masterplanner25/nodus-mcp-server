@@ -44,10 +44,14 @@ jobs:
         with:
           python-version: "3.13"
       # In this job rather than a new one, so the required check names stay the same.
-      - name: Lint
+      # mypy runs once per SDK major: server.py and oauth.py use APIs only one has.
+      - name: Lint and type-check
         run: |
-          python -m pip install ruff==0.17.6
+          python -m pip install ruff==0.17.6 mypy==2.1.0 . "mcp>=1,<2"
           python -m ruff check .
+          python -m mypy nodus_mcp_server --ignore-missing-imports
+          python -m pip install "mcp>=2,<3"
+          python -m mypy nodus_mcp_server --ignore-missing-imports
       - name: Build
         run: |
           python -m pip install build twine
@@ -64,6 +68,7 @@ jobs:
             exit 1
           fi
           grep -q 'nodus_mcp_server/workflows/research.nd' contents.txt
+          grep -q 'nodus_mcp_server/py.typed' contents.txt || { echo "py.typed missing from the wheel"; exit 1; }
       - name: The installed server answers a real handshake
         run: |
           python -m venv /tmp/clean

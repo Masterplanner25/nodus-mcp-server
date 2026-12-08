@@ -58,7 +58,7 @@ where = ["."]
 include = ["nodus_mcp_server*"]
 
 [tool.setuptools.package-data]
-nodus_mcp_server = ["goals/*.nd", "workflows/*.nd"]
+nodus_mcp_server = ["goals/*.nd", "workflows/*.nd", "py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

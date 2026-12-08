@@ -29,9 +29,14 @@ or to `oauth.py`, is tested only once it has run under both: install `"mcp>=1,<2
 ## Lint
 
 ```bash
-pip install ruff==0.17.6
+pip install ruff==0.17.6 mypy
 ruff check .            # rule set stated in pyproject.toml
+mypy nodus_mcp_server --ignore-missing-imports
 ```
+
+The package ships `py.typed`, so its annotations reach users' type checkers. Run mypy
+with mcp 1.x installed and again with mcp 2.x: each major lacks APIs the other has, and
+CI checks both. Registration goes through `server._server`, typed `Any` for that reason.
 
 ## Submitting changes
 

@@ -60,8 +60,12 @@ notes file has bitten the ecosystem before.
   {1.x, 2.x}, plus an `mcp==1.22.0` floor cell. Installs `.` (so `nodus-lang` resolves
   from PyPI), then `pytest -q`.
 - `package`: runs `ruff check .` (ruff pinned in the workflow, rules stated in
-  `pyproject.toml`; it lives in this job so the required check names do not change),
-  builds the wheel, asserts it does **not** ship a top-level `tests`
+  `pyproject.toml`) and mypy once under mcp 1.x and once under 2.x (it lives in this
+  job so the required check names do not change). The package ships `py.typed`, so
+  mypy must stay clean. Tools are built with `_tool()` (`Tool.model_validate`, since the
+  keyword differs per major), and handlers register through `_server: Any`, since each
+  major lacks the other's methods. It then builds the wheel, asserts `py.typed` ships,
+  asserts it does **not** ship a top-level `tests`
   package and **does** ship `nodus_mcp_server/workflows/research.nd`, then installs
   the wheel clean and runs a real handshake.
 
