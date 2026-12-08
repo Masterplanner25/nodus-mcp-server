@@ -1,6 +1,4 @@
 """Tests for MemoryStore — SQLite-backed persistent memory."""
-import os
-import tempfile
 import pytest
 from nodus_mcp_server.memory_store import MemoryStore
 

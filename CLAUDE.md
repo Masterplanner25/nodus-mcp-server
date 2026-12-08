@@ -59,7 +59,9 @@ notes file has bitten the ecosystem before.
 - `test`: matrix of **os** {ubuntu, windows} × **python** {3.10, 3.13} × **mcp**
   {1.x, 2.x}, plus an `mcp==1.22.0` floor cell. Installs `.` (so `nodus-lang` resolves
   from PyPI), then `pytest -q`.
-- `package`: builds the wheel, asserts it does **not** ship a top-level `tests`
+- `package`: runs `ruff check .` (ruff pinned in the workflow, rules stated in
+  `pyproject.toml`; it lives in this job so the required check names do not change),
+  builds the wheel, asserts it does **not** ship a top-level `tests`
   package and **does** ship `nodus_mcp_server/workflows/research.nd`, then installs
   the wheel clean and runs a real handshake.
 
