@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 import sys
+from typing import Any
 
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
@@ -38,14 +39,26 @@ _store = MemoryStore(os.path.join(_DATA_DIR, "memory.db"))
 # Without a version the SDK reports its own, so clients saw mcp's version here.
 app = Server("nodus-mcp-server", version=__version__)
 
+
+def _tool(*, name: str, description: str, input_schema: dict) -> types.Tool:
+    """A tool definition both SDK majors accept.
+
+    The keyword is `inputSchema` on mcp 1.x and `input_schema` on 2.x; the wire
+    name `inputSchema` validates on both.
+    """
+    return types.Tool.model_validate(
+        {"name": name, "description": description, "inputSchema": input_schema}
+    )
+
+
 _TOOLS = [
-    types.Tool(
+    _tool(
         name="nodus_remember",
         description=(
             "Store a piece of information in persistent memory. "
             "Supply optional tags to make it easier to recall later."
         ),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "content": {"type": "string", "description": "The information to store."},
@@ -58,13 +71,13 @@ _TOOLS = [
             "required": ["content"],
         },
     ),
-    types.Tool(
+    _tool(
         name="nodus_recall",
         description=(
             "Search persistent memory. Filter by free-text query and/or tags. "
             "Returns up to `limit` matching entries (default 5, max 20)."
         ),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "Full-text search string."},
@@ -77,10 +90,10 @@ _TOOLS = [
             },
         },
     ),
-    types.Tool(
+    _tool(
         name="nodus_forget",
         description="Remove a memory entry by its ID (returned by nodus.remember).",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "id": {"type": "string", "description": "The memory ID to delete."},
@@ -88,7 +101,7 @@ _TOOLS = [
             "required": ["id"],
         },
     ),
-    types.Tool(
+    _tool(
         name="nodus_run_goal",
         description=(
             "Run a single-shot Nodus goal to completion. "
@@ -96,7 +109,7 @@ _TOOLS = [
             "use this when the task runs straight through with no need to pause or resume. "
             "Built-in goals: 'summarize' (params: {text}), 'pipeline' (params: {items, label})."
         ),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "name": {"type": "string", "description": "Goal name (e.g. 'summarize')."},
@@ -105,7 +118,7 @@ _TOOLS = [
             "required": ["name"],
         },
     ),
-    types.Tool(
+    _tool(
         name="nodus_run_workflow",
         description=(
             "Start a resumable Nodus workflow. "
@@ -115,7 +128,7 @@ _TOOLS = [
             "Returns a graph_id; pass it to nodus_resume_workflow to continue from any checkpoint. "
             "Built-in workflows: 'research' (params: {topic})."
         ),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "name": {"type": "string", "description": "Workflow name (e.g. 'research')."},
@@ -124,7 +137,7 @@ _TOOLS = [
             "required": ["name"],
         },
     ),
-    types.Tool(
+    _tool(
         name="nodus_resume_workflow",
         description=(
             "Resume a previously started Nodus workflow from a checkpoint. "
@@ -133,7 +146,7 @@ _TOOLS = [
             "execution after reviewing intermediate results. "
             "Pass the graph_id returned by nodus_run_workflow and optionally a checkpoint label."
         ),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "graph_id": {"type": "string", "description": "The graph_id returned by nodus_run_workflow."},
@@ -142,7 +155,7 @@ _TOOLS = [
             "required": ["graph_id"],
         },
     ),
-    types.Tool(
+    _tool(
         name="nodus_exec",
         description=(
             "Execute arbitrary Nodus (.nd) code in a sandboxed runtime "
@@ -150,7 +163,7 @@ _TOOLS = [
             "Output is captured via print() — use print(value) to surface results. "
             "Top-level return is not supported; use print() instead."
         ),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "code": {"type": "string", "description": "Nodus source code to execute."},
@@ -198,6 +211,9 @@ def _dispatch(name: str, arguments: dict | None, scopes: frozenset | None = None
 #: (`tests/test_http_transport.py`), and the same port as nodus-mcp#11 so the
 #: two servers do not drift.
 _SDK_V2 = hasattr(Server, "add_request_handler")
+# Registration goes through this name: each major lacks the other's methods, so
+# mypy, which checks both branches against one installed SDK, cannot type it.
+_server: Any = app
 
 def _request_scopes(request) -> frozenset | None:
     """The OAuth scopes `oauth.BearerGate` put on this HTTP request, or None without OAuth."""
@@ -219,24 +235,24 @@ if _SDK_V2:
 
     async def _call_tool_v2(ctx, params) -> types.CallToolResult:
         scopes = _request_scopes(ctx.request)
-        return types.CallToolResult(content=_dispatch(params.name, params.arguments, scopes))
+        return types.CallToolResult(content=[*_dispatch(params.name, params.arguments, scopes)])
 
-    app.add_request_handler("tools/list", types.PaginatedRequestParams, _list_tools_v2)
-    app.add_request_handler("tools/call", types.CallToolRequestParams, _call_tool_v2)
+    _server.add_request_handler("tools/list", types.PaginatedRequestParams, _list_tools_v2)
+    _server.add_request_handler("tools/call", types.CallToolRequestParams, _call_tool_v2)
 
 else:
 
     def _current_scopes() -> frozenset | None:
         try:
-            return _request_scopes(app.request_context.request)
+            return _request_scopes(_server.request_context.request)
         except LookupError:  # no request in flight
             return None
 
-    @app.list_tools()
+    @_server.list_tools()
     async def list_tools() -> list[types.Tool]:
         return _visible_tools(_current_scopes())
 
-    @app.call_tool()
+    @_server.call_tool()
     async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
         return _dispatch(name, arguments, _current_scopes())
 
