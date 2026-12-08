@@ -49,6 +49,41 @@ proves the running server reports the package version, not the SDK's.
 4. `python -m twine upload dist/*` (account-scoped token in `~/.pypirc`; never write
    a token into a repo file).
 5. Tag and create the GitHub release **only after** the PyPI upload succeeds.
+6. **The release is not live on the owner's machine until the installed server is
+   upgraded**, and that is a separate step, done only when the owner asks (below).
+
+### Upgrading the installed server (the owner's machine)
+
+The server the owner's clients use runs from a **pipx** install, not this checkout:
+
+- **HTTP** (claude.ai, ChatGPT): the scheduled task `nodus-mcp-server HTTP` runs
+  `~/.nodus-mcp-server/run_http.py` with the pipx venv's `pythonw.exe`, on
+  `127.0.0.1:8765` with sign-in on. An ngrok tunnel in front of it is started at sign-in by
+  `~/.nodus-mcp-server/startup.ps1`.
+- **stdio** (Claude Desktop, Claude Code): copies started by each client. They keep the old
+  version in memory until that client restarts or reconnects.
+
+Never restart, reinstall or stop it except to carry out an upgrade the owner asked for.
+The sequence (done for 0.2.2 on 2026-12-07):
+
+1. **Baseline**, from PowerShell: the installed versions
+   (`~\pipx\venvs\nodus-mcp-server\Scripts\python.exe -c "import importlib.metadata as m; ..."`),
+   the task `Running`, local `POST http://127.0.0.1:8765/mcp` → **401**, and the public
+   `/.well-known/oauth-protected-resource/mcp` → **200**.
+2. `Stop-ScheduledTask "nodus-mcp-server HTTP"`, then confirm no `run_http.py` process is left
+   (on Windows a venv launcher and the base interpreter both show; both must be gone).
+3. **From `$HOME`**, upgrade the venv **in place**:
+   `...\pipx\venvs\nodus-mcp-server\Scripts\python.exe -m pip install --upgrade --no-deps "nodus-mcp-server==X.Y.Z"`.
+   Not `pipx install --force`: that rebuilds the venv, and Windows Application Control can
+   block a fresh venv's native DLLs (pydantic-core). `--no-deps` keeps nodus-lang and mcp
+   as they are; upgrade those separately, deliberately, if a release needs it. Then
+   `pip check`, and import `nodus_mcp_server.server`, `nodus_mcp_server.oauth` and
+   `pydantic_core` with that python to prove nothing is blocked.
+4. `Start-ScheduledTask "nodus-mcp-server HTTP"`. Local `/mcp` → 401, public well-known →
+   200, and `~/.nodus-mcp-server/http.log` ends with `HTTP listening` and `sign-in on`.
+
+If a nodus-lang major changes the workflow store, the migration must run between steps 2
+and 4; the 2026-11-28 6.0.0 upgrade is the worked example (session handoff).
 
 **Release notes / any file another tool reads: write with the editor tools, not a
 PowerShell heredoc or `Out-File` that adds a UTF-8 BOM** — a BOM in a `gh release`
