@@ -8,6 +8,12 @@ the git log and the GitHub releases.
 
 ## [Unreleased]
 
+## [0.2.2] — 2026-12-07
+
+A patch: a failed goal or workflow step returns the message it threw (#18), the package
+ships `py.typed`, and the packaging metadata is current. Nothing else changes for a
+client.
+
 ### Fixed
 
 - **#18: a failed goal or workflow step returns the message it threw.** `nodus_run_goal`,
