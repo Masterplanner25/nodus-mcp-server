@@ -23,12 +23,12 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
 dependencies = [
-  # >=5.15.1: 5.6.0 added the declared parameters resume depends on, 5.15.0 keeps
-  # a run's bounds across a resume, and 5.15.1 is the first release that imports
-  # on Python 3.10 (nodus-lang #893 — 5.15.0's bare `import tomllib` broke it), so
-  # the floor must be 5.15.1 for this package's own 3.10 claim to hold. Below 5.0.0
-  # embedded code could read and change the process environment by default.
-  "nodus-lang>=5.15.1",
+  # >=6.7.0 is a security floor: below 6.3.0 code given to `nodus_exec` can leave its
+  # sandbox through `tool_call("nodus_execute", ...)` (GHSA-q4rf-c4xg-8hf5), and 6.7.0
+  # is the first release with no known advisory. It also covers the older needs:
+  # declared parameters (5.6.0), bounds kept across a resume (5.15.0) and importing
+  # on Python 3.10 (5.15.1).
+  "nodus-lang>=6.7.0",
   # >=1.22.0: StreamableHTTPSessionManager first shipped in 1.8, but mcp below
   # 1.22 imports `eval_type_backport` from `pydantic._internal._typing_extra`,
   # which pydantic 2.14 removed, so `import mcp` fails on a current install. 1.22

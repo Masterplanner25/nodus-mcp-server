@@ -76,7 +76,8 @@ The sequence (done for 0.2.2 on 2026-12-07):
    `...\pipx\venvs\nodus-mcp-server\Scripts\python.exe -m pip install --upgrade --no-deps "nodus-mcp-server==X.Y.Z"`.
    Not `pipx install --force`: that rebuilds the venv, and Windows Application Control can
    block a fresh venv's native DLLs (pydantic-core). `--no-deps` keeps nodus-lang and mcp
-   as they are; upgrade those separately, deliberately, if a release needs it. Then
+   as they are; name them in the same command, pinned, if a release needs it (a raised
+   floor does, and `pip check` fails until it is met). Then
    `pip check`, and import `nodus_mcp_server.server`, `nodus_mcp_server.oauth` and
    `pydantic_core` with that python to prove nothing is blocked.
 4. `Start-ScheduledTask "nodus-mcp-server HTTP"`. Local `/mcp` → 401, public well-known →
@@ -148,10 +149,11 @@ language version.
 
   The lowest `V` that imports cleanly *and* still has `StreamableHTTPSessionManager` is
   the floor. Update `pyproject.toml` and the CI floor cell together.
-- **The `nodus-lang` floor is `>=5.15.1`** because 5.15.0's bare `import tomllib`
-  breaks every Python 3.10 install (nodus-lang #893); 5.15.1 is the first that imports
-  on 3.10, so the floor must be 5.15.1 for this package's `requires-python = ">=3.10"`
-  to hold. Do **not** add an upper cap on nodus-lang (ecosystem policy — the suite
+- **The `nodus-lang` floor is `>=6.7.0`, and it is a security floor.** Below 6.3.0,
+  `nodus_exec` code escapes its sandbox through `tool_call("nodus_execute", ...)`
+  (GHSA-q4rf-c4xg-8hf5); 6.7.0 is the first release with no known advisory. The sandbox
+  is nodus-lang's, so a nodus-lang advisory is this package's too: raise the floor and
+  upgrade the installed server. Do **not** add an upper cap on nodus-lang (ecosystem policy — the suite
   catches a real break; a cap earns its place once a break is known).
 
 - **OAuth (`oauth.py`, 0.2.0) is opt-in and must stay that way.** Without

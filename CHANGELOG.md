@@ -8,6 +8,28 @@ the git log and the GitHub releases.
 
 ## [Unreleased]
 
+## [0.2.4] — 2026-12-16
+
+A security release: it requires a nodus-lang in which `nodus_exec` code cannot leave its
+sandbox. **Upgrading from any earlier version is recommended.**
+
+### Security
+
+- **Requires `nodus-lang>=6.7.0`** (was `>=5.15.1`). With nodus-lang below 6.3.0, code
+  given to `nodus_exec` could run more code through `tool_call("nodus_execute", ...)`
+  without the sandbox's limits, and so reach files, the network, subprocesses and
+  environment variables (GHSA-q4rf-c4xg-8hf5). An install of this package kept whichever
+  nodus-lang it already had, so upgrading only this package did not fix it. `nodus_exec`
+  is available to local (stdio) clients, to any client of `--http` without sign-in, and
+  over a public URL only with `--allow-remote-exec`.
+
+  The new floor also takes in the fixes for GHSA-6qxw-vwfr-mxqv (6.2.0),
+  GHSA-23q4-82vg-4x2v (6.3.0) and GHSA-v7q6-mggc-hf2m (6.7.0). Not every one of them is
+  known to be reachable through this server.
+
+To check an install, run `pip show nodus-lang` in the server's environment. Restart any
+client that starts the server itself, since a running copy keeps the old version.
+
 ## [0.2.3] — 2026-12-15
 
 A patch: goals and workflows no longer report a failed or unfinished run as a finished one,
