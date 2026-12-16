@@ -8,6 +8,21 @@ the git log and the GitHub releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- **#25: a goal or workflow that failed with an error value is no longer reported as
+  `ok: true`.** nodus-lang returns some failures, such as a dependency cycle or a run that
+  ends with a step unfinished, as an error value instead of raising. `nodus_run_goal`,
+  `nodus_run_workflow` and `nodus_resume_workflow` read it as an empty success:
+  `{"ok": true, "steps": {}}`. They now answer `ok: false` with nodus-lang's message.
+- **#25: a run that has not finished says so.** A run paused on `workflow_wait(...)` looked
+  the same as a finished one. Its response now carries `status: "waiting"` and a `wait`
+  object (step, event type, correlation key, deadline). A scheduled retry is reported the
+  same way, as `retry_scheduled` with `retry`. `ok` stays `true`, since nothing failed, and
+  a finished run's response is unchanged.
+
+None of the built-in goals and workflows did either; it affected ones you add.
+
 ## [0.2.2] — 2026-12-07
 
 A patch: a failed goal or workflow step returns the message it threw (#18), the package

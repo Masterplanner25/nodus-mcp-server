@@ -46,6 +46,39 @@ def _load_into_vm(code: str, path: str, params: dict, timeout_ms: int) -> tuple[
     return vm, stdout.getvalue()
 
 
+def _result_data(result: Any) -> dict:
+    """What nodus-lang returned, as a dict. Anything else is a failure (#25).
+
+    nodus-lang returns some failures (a dependency cycle, a run that ends with a
+    step unfinished) as an error `Record` instead of raising. All three paths read
+    that as `{}`, which has no failed steps, so they answered `ok: true`.
+    """
+    if isinstance(result, dict):
+        return result
+    fields = getattr(result, "fields", None)
+    message = fields.get("message") if isinstance(fields, dict) else None
+    return {"ok": False, "error": message or f"nodus-lang returned no result ({type(result).__name__})"}
+
+
+#: A run that stopped without finishing: its status -> (the key nodus-lang puts the
+#: details under, the fields a client gets). The rest is internal to nodus-lang, or
+#: a program's own value, which may not be JSON.
+_UNFINISHED: dict[str, tuple[str, tuple[str, ...]]] = {
+    "waiting": ("wait", ("step", "event_type", "correlation_key", "deadline_ms")),
+    "retry_scheduled": ("retry", ("step", "attempt", "max_retries", "next_attempt_at", "last_error")),
+}
+
+
+def _unfinished(data: dict) -> dict:
+    """`status` and its details for a run that has not finished; empty for one that has (#25)."""
+    status = data.get("status")
+    if status not in _UNFINISHED:
+        return {}
+    key, names = _UNFINISHED[status]
+    details = data.get(key) or {}
+    return {"status": status, key: {n: details[n] for n in names if details.get(n) is not None}}
+
+
 def _is_failed_result(data: dict) -> bool:
     return bool(data.get("failed")) or data.get("ok") is False
 
@@ -82,12 +115,12 @@ def run_goal(runtime: Any, name: str, params: dict) -> dict:
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
     combined_stdout = (def_stdout + run_out.getvalue()).strip()
-    goal_data = goal_result if isinstance(goal_result, dict) else {}
+    goal_data = _result_data(goal_result)
     if _is_failed_result(goal_data):
         return _failure(goal_data, "goal step(s) failed", "goal execution failed", combined_stdout, goal=name)
     steps = goal_data.get("steps", {})
     graph_id = goal_data.get("graph_id")
-    out: dict = {"ok": True, "goal": name, "steps": steps}
+    out: dict = {"ok": True, "goal": name, "steps": steps, **_unfinished(goal_data)}
     if graph_id:
         out["graph_id"] = graph_id
     if combined_stdout:
@@ -113,13 +146,13 @@ def run_workflow(runtime: Any, name: str, params: dict) -> dict:
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
     combined_stdout = (def_stdout + run_out.getvalue()).strip()
-    wf_data = wf_result if isinstance(wf_result, dict) else {}
+    wf_data = _result_data(wf_result)
     if _is_failed_result(wf_data):
         return _failure(wf_data, "workflow step(s) failed", "workflow execution failed", combined_stdout,
                         workflow=name)
     steps = wf_data.get("steps", {})
     graph_id = wf_data.get("graph_id")
-    out: dict = {"ok": True, "workflow": name, "steps": steps}
+    out: dict = {"ok": True, "workflow": name, "steps": steps, **_unfinished(wf_data)}
     if graph_id:
         out["graph_id"] = graph_id
     if combined_stdout:
@@ -160,13 +193,13 @@ def resume_workflow_tool(graph_id: str, checkpoint: str | None) -> dict:
         return {"ok": False, "error": str(exc)}
 
     combined_stdout = (def_stdout + run_out.getvalue()).strip()
-    wf_data = wf_result if isinstance(wf_result, dict) else {}
+    wf_data = _result_data(wf_result)
     if _is_failed_result(wf_data):
         return _failure(wf_data, "workflow step(s) failed on resume", "workflow resume failed", combined_stdout,
                         graph_id=graph_id)
     steps = wf_data.get("steps", {})
     resumed_graph_id = wf_data.get("graph_id", graph_id)
-    out: dict = {"ok": True, "graph_id": resumed_graph_id, "steps": steps}
+    out: dict = {"ok": True, "graph_id": resumed_graph_id, "steps": steps, **_unfinished(wf_data)}
     if checkpoint:
         out["resumed_from"] = checkpoint
     if combined_stdout:
