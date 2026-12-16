@@ -8,6 +8,12 @@ the git log and the GitHub releases.
 
 ## [Unreleased]
 
+## [0.2.3] — 2026-12-15
+
+A patch: goals and workflows no longer report a failed or unfinished run as a finished one,
+and a run waiting for an event is not resumed without it (#25). Nothing changes for the
+built-in goals and workflows.
+
 ### Fixed
 
 - **#25: a goal or workflow that failed with an error value is no longer reported as
@@ -23,8 +29,9 @@ the git log and the GitHub releases.
 - **#25: `nodus_resume_workflow` refuses a run that is waiting for an event.** The server
   cannot deliver one, and a resume without it completed the run as if the event had arrived
   empty, so a workflow waiting for an approval went ahead without it. The refusal carries
-  `status` and `wait` (without the step, which is not stored), and the run stays as it was. A wait whose deadline has
-  passed is still settled by nodus-lang, so one declared `on_timeout: "resume"` continues.
+  `status` and `wait` (without the step, which is not stored), and the run stays as it
+  was. A wait whose deadline has passed is still settled by nodus-lang, so one declared
+  `on_timeout: "resume"` continues.
 
 None of the built-in goals and workflows did any of these; it affected ones you add.
 
