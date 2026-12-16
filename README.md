@@ -152,7 +152,7 @@ Then call it:
 
 For a goal, `params` are injected as top-level variables in the `.nd` execution context. Check `nil` before using them — missing params surface as `nil`, not an error, unless you throw explicitly. A step that throws fails the goal, and the response names the step and the thrown message: `{"ok": false, "error": "goal step(s) failed: process: missing required param: text", "goal": "my_goal"}`. Workflows and resumes report a failed step the same way.
 
-A run that stops at `workflow_wait(...)` has not finished, and its response says so: `"status": "waiting"`, with `wait` naming the step, the event type and the correlation key. `steps` holds only what has run so far, with `null` for the waiting step. A finished run has no `status`. This server has no tool to deliver the event, and resuming the run without a checkpoint continues past the wait as if the event had arrived with no payload.
+A run that stops at `workflow_wait(...)` has not finished, and its response says so: `"status": "waiting"`, with `wait` naming the step, the event type and the correlation key. `steps` holds only what has run so far, with `null` for the waiting step. A finished run has no `status`.
 
 A workflow declares its params instead, so they are stored with the run and restored when it resumes. A missing or unknown param is an error:
 
