@@ -4,6 +4,7 @@ Through 0.1.14 `allow_env` was not set, and `nodus-lang>=4.0.5` allowed an insta
 where it defaults to on, so a client could read and change the server's environment.
 """
 import ast
+import json
 import os
 from pathlib import Path
 
@@ -47,3 +48,35 @@ def test_exec_cannot_touch_the_environment(monkeypatch, source):
     assert result["ok"] is False
     assert "environment variable access" in result["error"]
     assert "NODUS_MCP_TEST_WRITTEN" not in os.environ
+
+
+def _nested(source: str) -> str:
+    """Code that has nodus-lang's own `nodus_execute` tool run `source`."""
+    return f'print(tool_call("nodus_execute", {{"code": {json.dumps(source)}}}))'
+
+
+def test_nested_code_runs():
+    """The control: the denials below would also pass if nested code never ran."""
+    result = server._exec({"code": _nested("print(6i * 7i)")})
+    assert result["ok"] is True and "42" in result["stdout"], result
+
+
+def test_nested_code_cannot_read_the_environment(monkeypatch):
+    """GHSA-q4rf-c4xg-8hf5: below nodus-lang 6.3.0 nested code ran without the sandbox."""
+    monkeypatch.setenv("NODUS_MCP_TEST_SENTINEL", "visible")
+    result = server._exec({"code": _nested('print(env_get("NODUS_MCP_TEST_SENTINEL"))')})
+    assert "environment variable access" in str(result), result
+    assert "visible" not in str(result), result
+
+
+def test_nested_code_cannot_write_a_file(tmp_path):
+    target = tmp_path / "written.txt"
+    source = f'write_file({json.dumps(target.as_posix())}, "x")'
+    result = server._exec({"code": _nested(source)})
+    assert "SandboxError" in str(result), result
+    assert not target.exists()
+
+
+def test_nested_code_cannot_start_a_process():
+    result = server._exec({"code": _nested('subprocess_run(["git", "--version"])')})
+    assert "subprocess" in str(result) and "SandboxError" in str(result), result
