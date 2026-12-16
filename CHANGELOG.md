@@ -20,8 +20,13 @@ the git log and the GitHub releases.
   object (step, event type, correlation key, deadline). A scheduled retry is reported the
   same way, as `retry_scheduled` with `retry`. `ok` stays `true`, since nothing failed, and
   a finished run's response is unchanged.
+- **#25: `nodus_resume_workflow` refuses a run that is waiting for an event.** The server
+  cannot deliver one, and a resume without it completed the run as if the event had arrived
+  empty, so a workflow waiting for an approval went ahead without it. The refusal carries
+  `status` and `wait` (without the step, which is not stored), and the run stays as it was. A wait whose deadline has
+  passed is still settled by nodus-lang, so one declared `on_timeout: "resume"` continues.
 
-None of the built-in goals and workflows did either; it affected ones you add.
+None of the built-in goals and workflows did any of these; it affected ones you add.
 
 ## [0.2.2] — 2026-12-07
 

@@ -160,6 +160,34 @@ def run_workflow(runtime: Any, name: str, params: dict) -> dict:
     return out
 
 
+def _refuse_if_waiting(graph_id: str, state: dict) -> dict | None:
+    """The refusal for a run still waiting for its event, or None if it may resume (#25).
+
+    This server cannot deliver an event, and nodus-lang takes a resume without one as
+    the event arriving empty: an approval nobody gave. A wait past its deadline is
+    nodus-lang's to settle, and one declared `on_timeout: "resume"` then continues, so
+    it is settled first. Both records must say waiting, as nodus-lang requires: a run
+    whose graph has moved past the wait resumes normally.
+    """
+    from nodus_lang_workflow.runner import get_default_workflow_runner
+
+    if state.get("status") != "waiting":
+        return None
+    store = get_default_workflow_runner().store
+    store.expire_wait_timeout(graph_id, release_schedules=True)
+    record = store.get_run(graph_id)
+    if record is None or record.status != "waiting":
+        return None
+    wait = (state.get("metadata") or {}).get("wait") or {}
+    return {
+        "ok": False,
+        "error": f"run is waiting for event '{wait.get('event_type')}' and was not resumed: "
+                 "this server cannot deliver events",
+        "graph_id": graph_id,
+        **_unfinished({"status": "waiting", "wait": wait}),
+    }
+
+
 def resume_workflow_tool(graph_id: str, checkpoint: str | None) -> dict:
     from nodus.orchestration.task_graph import load_graph_state
 
@@ -187,6 +215,11 @@ def resume_workflow_tool(graph_id: str, checkpoint: str | None) -> dict:
         return {"ok": False, "error": str(exc)}
 
     try:
+        # Last before the resume: settling a wait whose deadline passed is only safe
+        # when the run is resumed straight after.
+        refusal = _refuse_if_waiting(graph_id, state)
+        if refusal is not None:
+            return refusal
         with capture_output(max_stdout_chars=MAX_STDOUT_CHARS) as (run_out, _):
             wf_result = vm.builtin_resume_workflow(graph_id, checkpoint)
     except Exception as exc:

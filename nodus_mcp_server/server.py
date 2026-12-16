@@ -145,7 +145,8 @@ _TOOLS = [
             "Skips already-completed steps and re-runs from the checkpoint forward. "
             "Use this to continue a paused workflow, retry a failed step, or hand off "
             "execution after reviewing intermediate results. "
-            "Pass the graph_id returned by nodus_run_workflow and optionally a checkpoint label."
+            "Pass the graph_id returned by nodus_run_workflow and optionally a checkpoint label. "
+            "A run whose status is 'waiting' is refused until its event arrives."
         ),
         input_schema={
             "type": "object",

@@ -352,3 +352,78 @@ def test_resume_reports_error_values_and_unfinished_runs(rt, tmp_path, monkeypat
 
     assert {k: v for k, v in result.items() if k not in ("graph_id", "steps")} == expected
     assert result["graph_id"] == started["graph_id"]
+
+
+_APPROVAL = """\
+workflow approval {
+    step draft {
+        checkpoint "drafted"
+        return 1i
+    }
+    step hold after draft { return workflow_wait("approved", %s) }
+    step ship after hold { return "shipped" }
+}
+"""
+
+
+@pytest.fixture
+def parked(rt, tmp_path, monkeypatch):
+    """Start a run that parks on a wait with the given options; returns its first response."""
+    monkeypatch.setattr(runner, "WORKFLOWS_DIR", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+
+    def start(options):
+        (tmp_path / "approval.nd").write_text(_APPROVAL % options, encoding="utf-8")
+        started = runner.run_workflow(rt, "approval", {})
+        assert started["status"] == "waiting", started
+        return started
+
+    return start
+
+
+# closes: #25
+@pytest.mark.parametrize("checkpoint", [None, "drafted"])
+def test_resume_refuses_a_run_that_is_waiting_for_its_event(parked, checkpoint):
+    """It used to answer `ok: true` with `ship` run: an approval nobody gave."""
+    from nodus_lang_workflow.runner import get_default_workflow_runner
+
+    started = parked('"order-7"')
+    store = get_default_workflow_runner().store
+    before = store.get_run(started["graph_id"])
+
+    result = runner.resume_workflow_tool(started["graph_id"], checkpoint)
+
+    assert result["ok"] is False, result
+    assert "waiting for event 'approved'" in result["error"]
+    assert result["status"] == "waiting"
+    # nodus-lang does not store the waiting step's name with the run.
+    assert result["wait"] == {"event_type": "approved", "correlation_key": "order-7"}
+    assert result["graph_id"] == started["graph_id"]
+    assert "steps" not in result
+    after = store.get_run(started["graph_id"])
+    assert (after.status, after.wait) == (before.status, before.wait), "the refusal changed the run"
+
+
+# closes: #25
+def test_resume_continues_a_wait_whose_deadline_was_a_schedule(parked):
+    """`on_timeout: "resume"` means: carry on when the time comes. Past it, resume is right."""
+    import time
+
+    started = parked('{deadline_ms: 50i, on_timeout: "resume"}')
+    time.sleep(0.2)
+    result = runner.resume_workflow_tool(started["graph_id"], None)
+    assert result["ok"] is True, result
+    assert result["steps"]["ship"] == "shipped"
+    assert "status" not in result
+
+
+# closes: #25
+def test_resume_reports_a_wait_that_timed_out(parked):
+    import time
+
+    started = parked("{deadline_ms: 50i}")
+    time.sleep(0.2)
+    result = runner.resume_workflow_tool(started["graph_id"], None)
+    assert result["ok"] is False, result
+    assert "waiting for event" not in result["error"], "a timed-out run is not still waiting"
+    assert "steps" not in result
