@@ -266,3 +266,89 @@ def test_every_failure_response_is_built_in_one_place():
         if isinstance(node, ast.Constant) and node.value == "failed"
     }
     assert readers == {"_is_failed_result", "_failure"}
+
+
+# ── An error value is a failure, and an unfinished run says so (#25) ──────────
+
+_CYCLE = """\
+%s cycle {
+    step a after b { return 1i }
+    step b after a { return 2i }
+}
+"""
+
+_WAITS = """\
+%s waits {
+    step first { return 1i }
+    step hold after first { return workflow_wait("approved", "order-7") }
+    step last after hold { return 2i }
+}
+"""
+
+
+@pytest.fixture(params=["goal", "workflow"])
+def run_added(request, rt, tmp_path, monkeypatch):
+    """Run a definition added to the goals or the workflows directory."""
+    kind = request.param
+    monkeypatch.setattr(runner, "GOALS_DIR" if kind == "goal" else "WORKFLOWS_DIR", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+
+    def run(name, source):
+        (tmp_path / f"{name}.nd").write_text(source % kind, encoding="utf-8")
+        return kind, (runner.run_goal if kind == "goal" else runner.run_workflow)(rt, name, {})
+
+    return run
+
+
+# closes: #25
+def test_an_error_value_is_a_failure_with_its_message(run_added):
+    kind, result = run_added("cycle", _CYCLE)
+    assert result["ok"] is False, result
+    assert result[kind] == "cycle"
+    assert "cycle detected" in result["error"]
+    assert "steps" not in result
+
+
+# closes: #25
+def test_a_paused_run_says_it_is_waiting_and_for_what(run_added):
+    _, result = run_added("waits", _WAITS)
+    assert result["ok"] is True, result
+    assert result["status"] == "waiting"
+    assert result["wait"] == {"step": "hold", "event_type": "approved", "correlation_key": "order-7"}
+    assert result["graph_id"]
+    assert "last" not in result["steps"]
+
+
+# closes: #25
+def test_a_finished_run_has_no_status(rt, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert set(runner.run_workflow(rt, "research", {"topic": "x"})) == {"ok", "workflow", "steps", "graph_id"}
+
+
+# closes: #25
+@pytest.mark.parametrize("returned, expected", [
+    ("error value", {"ok": False, "error": "workflow resume failed: it broke"}),
+    ("waiting", {"ok": True, "status": "waiting", "wait": {"step": "s", "event_type": "e"}}),
+    ("retry", {"ok": True, "status": "retry_scheduled", "retry": {"step": "s", "attempt": 1.0, "last_error": "no"}}),
+])
+def test_resume_reports_error_values_and_unfinished_runs(rt, tmp_path, monkeypatch, returned, expected):
+    """nodus-lang's answer is replaced here: a retry is deferred only where a sweeper runs, and
+    the shipped workflow neither waits nor returns an error value on resume."""
+    from nodus.vm.types import Record
+    from nodus.vm.vm import VM
+
+    answers = {
+        "error value": Record({"kind": "workflow_error", "message": "it broke"}, kind="error"),
+        "waiting": {"status": "waiting", "steps": {}, "failed": [],
+                    "wait": {"step": "s", "event_type": "e", "schema": object(), "deadline_ms": None}},
+        "retry": {"status": "retry_scheduled", "steps": {}, "failed": [],
+                  "retry": {"step": "s", "attempt": 1.0, "last_error": "no", "task_id": "t"}},
+    }
+    monkeypatch.chdir(tmp_path)
+    started = runner.run_workflow(rt, "research", {"topic": "x"})
+    monkeypatch.setattr(VM, "builtin_resume_workflow", lambda self, *a: answers[returned])
+
+    result = runner.resume_workflow_tool(started["graph_id"], None)
+
+    assert {k: v for k, v in result.items() if k not in ("graph_id", "steps")} == expected
+    assert result["graph_id"] == started["graph_id"]

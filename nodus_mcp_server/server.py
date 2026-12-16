@@ -126,6 +126,7 @@ _TOOLS = [
             "use this when you need to pause mid-execution, inspect intermediate results, "
             "or resume later from a known point. "
             "Returns a graph_id; pass it to nodus_resume_workflow to continue from any checkpoint. "
+            "A result with status 'waiting' has not finished: 'wait' names the event it needs. "
             "Built-in workflows: 'research' (params: {topic})."
         ),
         input_schema={
